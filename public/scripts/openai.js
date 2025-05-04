@@ -5311,19 +5311,20 @@ function runProxyCallback(_, value) {
 
 export function initOpenAI() {
     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
-        name: 'proxy',
+        name: 'endpoint-override',
+        aliases: ['proxy'],
         callback: runProxyCallback,
-        returns: 'current proxy',
+        returns: 'current Endpoint Override Configuration',
         namedArgumentList: [],
         unnamedArgumentList: [
             SlashCommandArgument.fromProps({
                 description: 'name',
                 typeList: [ARGUMENT_TYPE.STRING],
                 isRequired: true,
-                enumProvider: () => proxies.map(preset => new SlashCommandEnumValue(preset.name, preset.url)),
+                enumProvider: () => proxies.map(config => new SlashCommandEnumValue(config.name, config.url)),
             }),
         ],
-        helpString: 'Sets a proxy preset by name.',
+        helpString: 'Sets an Endpoint Override by its configuration name.',
     }));
 
     $('#test_api_button').on('click', testApiConnection);
