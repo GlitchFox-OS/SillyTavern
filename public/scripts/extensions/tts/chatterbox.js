@@ -382,7 +382,7 @@ class ChatterboxTtsProvider {
     async _concatAudioBlobs(audioBlobs) {
         const audioContext = new (window.AudioContext || window.webkitAudioContext)();
         const decodedBuffers = await Promise.all(
-            audioBlobs.map(blob => blob.arrayBuffer().then(buffer => audioContext.decodeAudioData(buffer)))
+            audioBlobs.map(blob => blob.arrayBuffer().then(buffer => audioContext.decodeAudioData(buffer))),
         );
 
         const totalLength = decodedBuffers.reduce((acc, buffer) => acc + buffer.length, 0);
@@ -516,4 +516,5 @@ class ChatterboxTtsProvider {
             statusElement.className = status.toLowerCase();
         }
     }
+
 }
