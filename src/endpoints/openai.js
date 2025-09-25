@@ -168,6 +168,9 @@ router.post('/caption-image', async (request, response) => {
         if (request.body.api === 'moonshot') {
             apiUrl = 'https://api.moonshot.ai/v1/chat/completions';
         }
+        if (request.body.api === 'submodel') {
+            apiUrl = 'https://llm.submodel.ai/v1/chat/completions';
+        }
 
         if (request.body.api === 'nanogpt') {
             apiUrl = 'https://nano-gpt.com/api/v1/chat/completions';

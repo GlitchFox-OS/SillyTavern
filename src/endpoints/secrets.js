@@ -61,6 +61,7 @@ export const SECRET_KEYS = {
     MOONSHOT: 'api_key_moonshot',
     COMETAPI: 'api_key_cometapi',
     AZURE_OPENAI: 'api_key_azure_openai',
+    SUBMODEL: 'api_key_submodel',
 };
 
 /**
