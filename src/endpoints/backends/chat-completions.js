@@ -9,6 +9,7 @@ import {
     AZURE_OPENAI_KEYS,
     CHAT_COMPLETION_SOURCES,
     GEMINI_SAFETY,
+    HELICONE_HEADERS,
     OPENAI_REASONING_EFFORT_MAP,
     OPENAI_REASONING_EFFORT_MODELS,
     OPENROUTER_HEADERS,
@@ -1405,6 +1406,11 @@ router.post('/status', async function (request, statusResponse) {
         apiKey = readSecret(request.user.directories, SECRET_KEYS.OPENROUTER);
         // OpenRouter needs to pass the Referer and X-Title: https://openrouter.ai/docs#requests
         headers = { ...OPENROUTER_HEADERS };
+    } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.HELICONE) {
+        apiUrl = 'https://ai-gateway.helicone.ai/v1';
+        apiKey = readSecret(request.user.directories, SECRET_KEYS.HELICONE);
+        // Helicone uses custom headers for tracking
+        headers = { ...HELICONE_HEADERS };
     } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.MISTRALAI) {
         apiUrl = new URL(request.body.reverse_proxy || API_MISTRAL).toString();
         apiKey = request.body.reverse_proxy ? request.body.proxy_password : readSecret(request.user.directories, SECRET_KEYS.MISTRALAI);
@@ -1596,7 +1602,7 @@ router.post('/status', async function (request, statusResponse) {
         const response = await fetch(modelsUrl, {
             method: 'GET',
             headers: {
-                'Authorization': 'Bearer ' + apiKey,
+                ...(apiKey ? { 'Authorization': 'Bearer ' + apiKey } : {}),
                 ...headers,
             },
         });
@@ -1807,6 +1813,12 @@ router.post('/generate', function (request, response) {
             'plugins': getOpenRouterPlugins(request),
             'include_reasoning': Boolean(request.body.include_reasoning),
         };
+    } else if (request.body.chat_completion_source === CHAT_COMPLETION_SOURCES.HELICONE) {
+        apiUrl = 'https://ai-gateway.helicone.ai/v1';
+        apiKey = readSecret(request.user.directories, SECRET_KEYS.HELICONE);
+        // Helicone uses custom headers for tracking
+        headers = { ...HELICONE_HEADERS };
+        bodyParams = {};
 
         if (request.body.min_p !== undefined) {
             bodyParams['min_p'] = request.body.min_p;
@@ -1827,15 +1839,8 @@ router.post('/generate', function (request, response) {
             };
         }
 
-        if (request.body.use_fallback) {
-            bodyParams['route'] = 'fallback';
-        }
 
-        if (request.body.reasoning_effort) {
-            bodyParams['reasoning'] = { effort: request.body.reasoning_effort };
-        }
-
-        if (request.body.json_schema) {
+    if (request.body.json_schema) {
             bodyParams['response_format'] = {
                 type: 'json_schema',
                 json_schema: {
@@ -2082,7 +2087,7 @@ router.post('/generate', function (request, response) {
         method: 'post',
         headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + apiKey,
+            ...(apiKey ? { 'Authorization': 'Bearer ' + apiKey } : {}),
             ...headers,
         },
         body: JSON.stringify(requestBody),
@@ -2297,6 +2302,29 @@ multimodalModels.post('/xai', async (req, res) => {
             multimodalModels.push('grok-4-0709');
         }
         return res.json(multimodalModels);
+    } catch (error) {
+        console.error(error);
+        return res.sendStatus(500);
+    }
+});
+
+multimodalModels.post('/helicone', async (_req, res) => {
+    try {
+        const response = await fetch('https://ai-gateway.helicone.ai/v1/models/multimodal', {
+            method: 'GET',
+            headers: {
+                'Accept': 'application/json',
+            },
+        });
+
+        if (!response.ok) {
+            return res.json([]);
+        }
+
+        /** @type {any} */
+        const data = await response.json();
+
+        return res.json(data);
     } catch (error) {
         console.error(error);
         return res.sendStatus(500);

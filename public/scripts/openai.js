@@ -175,6 +175,7 @@ export const chat_completion_sources = {
     OPENAI: 'openai',
     CLAUDE: 'claude',
     OPENROUTER: 'openrouter',
+    HELICONE: 'helicone',
     AI21: 'ai21',
     MAKERSUITE: 'makersuite',
     VERTEXAI: 'vertexai',
@@ -275,6 +276,7 @@ export const settingsToUpdate = {
     openai_model: ['#model_openai_select', 'openai_model', false, true],
     claude_model: ['#model_claude_select', 'claude_model', false, true],
     openrouter_model: ['#model_openrouter_select', 'openrouter_model', false, true],
+    helicone_model: ['#model_helicone_select', 'helicone_model', false, true],
     openrouter_use_fallback: ['#openrouter_use_fallback', 'openrouter_use_fallback', true, true],
     openrouter_group_models: ['#openrouter_group_models', 'openrouter_group_models', false, true],
     openrouter_sort_models: ['#openrouter_sort_models', 'openrouter_sort_models', false, true],
@@ -419,6 +421,7 @@ const default_settings = {
     custom_exclude_body: '',
     custom_include_headers: '',
     openrouter_model: openrouter_website_model,
+    helicone_model: 'gpt-4o-mini',
     openrouter_use_fallback: false,
     openrouter_group_models: false,
     openrouter_sort_models: 'alphabetically',
@@ -1573,6 +1576,8 @@ export function getChatCompletionModel(source = null) {
             return oai_settings.vertexai_model;
         case chat_completion_sources.OPENROUTER:
             return oai_settings.openrouter_model !== openrouter_website_model ? oai_settings.openrouter_model : null;
+        case chat_completion_sources.HELICONE:
+            return oai_settings.helicone_model || null;
         case chat_completion_sources.AI21:
             return oai_settings.ai21_model;
         case chat_completion_sources.MISTRALAI:
@@ -1730,6 +1735,26 @@ function saveModelList(data) {
         }
 
         $('#model_openrouter_select').val(oai_settings.openrouter_model).trigger('change');
+    }
+
+    if (oai_settings.chat_completion_source == chat_completion_sources.HELICONE) {
+        if (model_list.length > 0) {
+            $('#model_helicone_select').empty();
+            model_list.forEach((model) => {
+                $('#model_helicone_select').append(
+                    $('<option>', {
+                        value: model.id,
+                        text: model.name || model.id
+                    }));
+            });
+        }
+
+        const selectedModel = model_list.find(model => model.id === oai_settings.helicone_model);
+        if (model_list.length > 0 && (!selectedModel || !oai_settings.helicone_model)) {
+            oai_settings.helicone_model = model_list[0].id;
+        }
+
+        $('#model_helicone_select').val(oai_settings.helicone_model).trigger('change');
     }
 
     if (oai_settings.chat_completion_source == chat_completion_sources.OPENAI) {
@@ -2262,6 +2287,7 @@ async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null } =
     let logit_bias = {};
     const isClaude = oai_settings.chat_completion_source == chat_completion_sources.CLAUDE;
     const isOpenRouter = oai_settings.chat_completion_source == chat_completion_sources.OPENROUTER;
+    const isHelicone = oai_settings.chat_completion_source == chat_completion_sources.HELICONE;
     const isGoogle = oai_settings.chat_completion_source == chat_completion_sources.MAKERSUITE;
     const isVertexAI = oai_settings.chat_completion_source == chat_completion_sources.VERTEXAI;
     const isOAI = oai_settings.chat_completion_source == chat_completion_sources.OPENAI;
@@ -2285,9 +2311,9 @@ async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null } =
     const isContinue = type === 'continue';
     const stream = oai_settings.stream_openai && !isQuiet && !((isOAI || isAzureOpenAI) && ['o1-2024-12-17', 'o1'].includes(getChatCompletionModel()));
     const useLogprobs = !!power_user.request_token_probabilities;
-    const canMultiSwipe = oai_settings.n > 1 && !isContinue && !isImpersonate && !isQuiet && (isOAI || isAzureOpenAI || isCustom || isXAI || isAimlapi || isMoonshot);
+    const canMultiSwipe = oai_settings.n > 1 && !isContinue && !isImpersonate && !isQuiet && (isOAI || isAzureOpenAI || isCustom || isXAI || isAimlapi || isMoonshot || isHelicone);
 
-    const logitBiasSources = [chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI, chat_completion_sources.OPENROUTER, chat_completion_sources.ELECTRONHUB, chat_completion_sources.CUSTOM];
+    const logitBiasSources = [chat_completion_sources.OPENAI, chat_completion_sources.AZURE_OPENAI, chat_completion_sources.OPENROUTER, chat_completion_sources.HELICONE, chat_completion_sources.ELECTRONHUB, chat_completion_sources.CUSTOM];
     if (oai_settings.bias_preset_selected
         && logitBiasSources.includes(oai_settings.chat_completion_source)
         && Array.isArray(oai_settings.bias_presets[oai_settings.bias_preset_selected])
@@ -2344,15 +2370,15 @@ async function sendOpenAIRequest(type, messages, signal, { jsonSchema = null } =
         delete generate_data.stop;
     }
 
-    // Proxy is only supported for Claude, OpenAI, Mistral, Google MakerSuite, and Vertex AI
-    if (oai_settings.reverse_proxy && [chat_completion_sources.CLAUDE, chat_completion_sources.OPENAI, chat_completion_sources.MISTRALAI, chat_completion_sources.MAKERSUITE, chat_completion_sources.VERTEXAI, chat_completion_sources.DEEPSEEK, chat_completion_sources.XAI].includes(oai_settings.chat_completion_source)) {
+    // Proxy is only supported for Claude, OpenAI, Mistral, Google MakerSuite, Vertex AI, and other OpenAI-compatible providers
+    if (oai_settings.reverse_proxy && [chat_completion_sources.CLAUDE, chat_completion_sources.OPENAI, chat_completion_sources.MISTRALAI, chat_completion_sources.MAKERSUITE, chat_completion_sources.VERTEXAI, chat_completion_sources.DEEPSEEK, chat_completion_sources.XAI, chat_completion_sources.HELICONE].includes(oai_settings.chat_completion_source)) {
         await validateReverseProxy();
         generate_data['reverse_proxy'] = oai_settings.reverse_proxy;
         generate_data['proxy_password'] = oai_settings.proxy_password;
     }
 
     // Add logprobs request (currently OpenAI only, max 5 on their side)
-    if (useLogprobs && (isOAI || isAzureOpenAI || isCustom || isDeepSeek || isXAI || isAimlapi)) {
+    if (useLogprobs && (isOAI || isAzureOpenAI || isCustom || isDeepSeek || isXAI || isAimlapi || isHelicone)) {
         generate_data['logprobs'] = 5;
     }
 
@@ -3671,7 +3697,7 @@ function loadOpenAISettings(data, settings) {
         { oldKey: 'names_in_completion', oldValue: true, newKey: 'names_behavior', newValue: character_names_behavior.COMPLETION },
         { oldKey: 'chat_completion_source', oldValue: 'palm', newKey: 'chat_completion_source', newValue: chat_completion_sources.MAKERSUITE },
         { oldKey: 'custom_prompt_post_processing', oldValue: custom_prompt_post_processing_types.CLAUDE, newKey: 'custom_prompt_post_processing', newValue: custom_prompt_post_processing_types.MERGE },
-        { oldKey: 'ai21_model', oldValue: /^j2-/, newKey: 'ai21_model', newValue: 'jamba-large' },
+        { oldKey: 'ai21_model', oldValue: /^j2-/, newKey: 'ai21_model', newValue: 'jamba-large' }
     ];
 
     for (const migration of migrateMap) {
@@ -3913,8 +3939,8 @@ async function saveOpenAIPreset(name, settings, triggerUi = true) {
         body: JSON.stringify({
             apiId: 'openai',
             name: name,
-            preset: presetBody,
-        }),
+            preset: presetBody
+        })
     });
 
     if (savePresetSettings.ok) {
@@ -5311,6 +5337,9 @@ function toggleChatCompletionForms() {
     else if (oai_settings.chat_completion_source == chat_completion_sources.OPENROUTER) {
         $('#model_openrouter_select').trigger('change');
     }
+    else if (oai_settings.chat_completion_source == chat_completion_sources.HELICONE) {
+        $('#model_helicone_select').trigger('change');
+    }
     else if (oai_settings.chat_completion_source == chat_completion_sources.AI21) {
         $('#model_ai21_select').trigger('change');
     }
@@ -5876,7 +5905,7 @@ function updateFeatureSupportFlags() {
     for (const [key, value] of Object.entries(featureFlags)) {
         const element = document.getElementById(key);
         if (element) {
-            element.dataset.ccToggle = String(value ?? false);
+            element.dataset.ccToggle = String(value);
         }
     }
 }
@@ -6413,6 +6442,7 @@ export function initOpenAI() {
     $('#vertexai_validate_service_account').on('click', onVertexAIValidateServiceAccount);
     $('#vertexai_clear_service_account').on('click', onVertexAIClearServiceAccount);
     $('#model_openrouter_select').on('change', onModelChange);
+    $('#model_helicone_select').on('change', onModelChange);
     $('#openrouter_group_models').on('change', onOpenrouterModelSortChange);
     $('#openrouter_sort_models').on('change', onOpenrouterModelSortChange);
     $('#electronhub_group_models').on('change', onElectronHubModelSortChange);
